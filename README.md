@@ -1,6 +1,6 @@
 # Enterprise IT Support Agentic RAG Copilot
 
-An end-to-end **Forward Deployed Engineer (FDE) project** that turns a notebook-style Agentic RAG workflow into a deployable internal product using **LangGraph, FastAPI, Pinecone, Groq, Tavily, HTML, CSS, and JavaScript**.
+An end-to-end **Forward Deployed Engineer (FDE) project** that turns a notebook-style Agentic RAG workflow into a deployable internal product using **LangGraph, FastAPI, Pinecone, Google Gemini, Tavily, HTML, CSS, and JavaScript**.
 
 ---
 
@@ -111,7 +111,7 @@ This repository demonstrates each layer.
                └──────────────┬──────────────┘
                               ▼
                      ┌────────────────┐
-                     │ Groq LLM       │
+                     │ Gemini LLM     │
                      │ Grounded Answer│
                      └────────────────┘
 ```
@@ -185,8 +185,8 @@ The system therefore controls **what to do next** based on its current state.
 | Layer | Technology | Purpose |
 |---|---|---|
 | Agent workflow | LangGraph | Stateful routing and conditional decisions |
-| LLM | Groq | Routing, grading, rewriting, answer generation |
-| Embeddings | HuggingFace `all-MiniLM-L6-v2` | Local 384-dimensional embeddings |
+| LLM | Google Gemini (`gemini-3.5-flash-lite`) | Routing, grading, rewriting, answer generation |
+| Embeddings | Google Gemini (`models/gemini-embedding-001`) | 3072-dimensional embeddings |
 | Vector DB | Pinecone | Private enterprise knowledge base |
 | External search | Tavily | Fallback when company KB is insufficient |
 | API | FastAPI | Backend and REST endpoints |
@@ -278,7 +278,6 @@ Create a `.env` file in the project root directory with the following variables:
 
 ```env
 # LLM API Keys
-GROQ_API_KEY=your_groq_api_key_here
 GEMINI_API_KEY=your_gemini_api_key_here
 
 # External Search
@@ -290,7 +289,6 @@ PINECONE_INDEX_NAME=fde-it-support-rag
 PINECONE_NAMESPACE=company-it-kb
 
 # LLM Models
-GROQ_MODEL=openai/gpt-oss-20b
 GEMINI_MODEL=gemini-3.5-flash-lite
 EMBEDDING_MODEL=models/gemini-embedding-001
 
@@ -305,13 +303,11 @@ APP_ENV=development
 
 | Variable | Description | Example | Required |
 |---|---|---|---|
-| `GROQ_API_KEY` | API key for Groq LLM (routing, grading, generation) | `gsk_...` | ✅ Yes |
 | `GEMINI_API_KEY` | API key for Google Gemini (LLM and embeddings) | `AIza...` | ✅ Yes |
 | `TAVILY_API_KEY` | API key for Tavily web search | `tvly-...` | ✅ Yes |
 | `PINECONE_API_KEY` | API key for Pinecone vector database | `pckey-...` | ✅ Yes |
 | `PINECONE_INDEX_NAME` | Pinecone index name | `fde-it-support-rag` | ⚠️ Optional (default: `fde-it-support-rag`) |
 | `PINECONE_NAMESPACE` | Pinecone namespace for document isolation | `company-it-kb` | ⚠️ Optional (default: `company-it-kb`) |
-| `GROQ_MODEL` | Groq model identifier | `openai/gpt-oss-20b` | ⚠️ Optional (default: `openai/gpt-oss-20b`) |
 | `GEMINI_MODEL` | Google Gemini model identifier | `gemini-3.5-flash-lite` | ⚠️ Optional (default: `gemini-3.5-flash-lite`) |
 | `EMBEDDING_MODEL` | Embedding model for vectorization | `models/gemini-embedding-001` | ⚠️ Optional (default: `models/gemini-embedding-001`) |
 | `ADMIN_API_KEY` | Secret key for admin endpoints (document ingestion) | `your-secure-key` | ⚠️ Optional (default: `change-me`) |
@@ -353,13 +349,13 @@ python run.py
 Open:
 
 ```text
-http://127.0.0.1:8000
+http://127.0.0.1:8080
 ```
 
 FastAPI API docs:
 
 ```text
-http://127.0.0.1:8000/docs
+http://127.0.0.1:8080/docs
 ```
 
 ---
