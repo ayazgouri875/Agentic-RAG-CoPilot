@@ -5,13 +5,20 @@ from app.core.config import get_settings
 from app.rag.workflow import ask
 from app.rag.vectorstore import add_documents 
 from app.services.ingestion import load_file, chunk_documents, SUPPORTED
-from app.services.audit import write_audit
+from app.services.audit import (
+    write_audit,
+    save_chat_turn,
+    list_chat_sessions,
+    get_chat_messages,
+    delete_chat_session,
+)
 
 router = APIRouter(prefix="/api")
 settings = get_settings()
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=2, max_length=3000)
+    session_id: str | None = None
 
 
 @router.get("/health")
@@ -24,6 +31,15 @@ def chat(payload: ChatRequest):
     try:
         result = ask(payload.question)
         write_audit(payload.question, result["source_used"], result.get("trace", []))
+        if payload.session_id:
+            save_chat_turn(
+                payload.session_id,
+                payload.question,
+                result["answer"],
+                result["source_used"],
+                result.get("trace", []),
+                result.get("citations", []),
+            )
 
         return {
             "answer": result["answer"],
@@ -37,6 +53,22 @@ def chat(payload: ChatRequest):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+
+
+@router.get("/chats")
+def get_chats():
+    return {"sessions": list_chat_sessions()}
+
+
+@router.get("/chats/{session_id}")
+def get_chat(session_id: str):
+    return {"session_id": session_id, "messages": get_chat_messages(session_id)}
+
+
+@router.delete("/chats/{session_id}")
+def remove_chat(session_id: str):
+    delete_chat_session(session_id)
+    return {"status": "deleted", "session_id": session_id}
 
 
 @router.post("/ingest")
