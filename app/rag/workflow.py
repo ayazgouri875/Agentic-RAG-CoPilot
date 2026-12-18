@@ -59,10 +59,10 @@ def add_trace(state: AgentState, message: str):
 def route_question(state: AgentState):
     router = llm().with_structured_output(RouteDecision, method="json_mode")
     decision = router.invoke(f"""
-You route messages for an enterprise IT support assistant.
-Use kb for questions about company IT policies, VPN, password reset, MFA, laptop setup,
-software access, security, email, devices, troubleshooting, or technology support.
-Use direct only for greetings, thanks, or casual chat that needs no company knowledge.
+You route messages for an enterprise knowledge & IT support assistant.
+Use kb for ANY question that asks for information, facts, policies, people, projects, documents,
+company IT policies, VPN, password reset, MFA, laptop setup, software access, security, email, devices, troubleshooting, or anything that could be in the uploaded/private knowledge base.
+Use direct ONLY for simple greetings, thanks, or casual small talk (e.g. "hi", "hello", "thank you").
 Question: {state['question']}
 Return valid JSON like {{"route":"kb"}}.
 """)

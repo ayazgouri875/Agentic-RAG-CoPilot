@@ -21,4 +21,4 @@ env/
 # Local runtime data (optional, if you don't want to track local uploads/DB)
 data/audit.db
 uploads/*
-!uploads/.gitkeep
+!uploads/.gitkeep 
