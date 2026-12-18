@@ -29,7 +29,8 @@ def health():
 @router.post("/chat")
 def chat(payload: ChatRequest):
     try:
-        result = ask(payload.question)
+        history = get_chat_messages(payload.session_id)[-6:] if payload.session_id else None
+        result = ask(payload.question, history=history)
         write_audit(payload.question, result["source_used"], result.get("trace", []))
         if payload.session_id:
             save_chat_turn(

@@ -112,7 +112,7 @@ def search_web(state: AgentState):
 def grade_web(state: AgentState):
     grader = llm().with_structured_output(EvidenceGrade, method="json_mode")
     grade = grader.invoke(f"""
-Question: {state['question']}
+Question: {state['current_query']}
 Web evidence:\n{state['web_results']}
 Return good if the evidence is sufficient and directly relevant; otherwise weak.
 Return valid JSON like {{"grade":"good"}}.
@@ -165,12 +165,13 @@ Question: {state['question']}\n\nWeb evidence:\n{state['web_results']}
 
 def direct_answer(state: AgentState):
     answer = _extract_text(llm().invoke(f"Respond briefly and naturally to: {state['question']}").content)
-    return {"answer": answer, "source_used": "direct", "trace": add_trace(state, "Direct response → no retrieval")}
+    return {"answer": answer, "source_used": "direct", "citations": [], "trace": add_trace(state, "Direct response → no retrieval")}
 
 def insufficient(state: AgentState):
     return {
         "answer": "I couldn't find enough reliable evidence in the company knowledge base or external search to answer confidently. Please contact the IT help desk or provide more details.",
         "source_used": "insufficient_evidence",
+        "citations": [],
         "trace": add_trace(state, "Stopped → insufficient reliable evidence"),
     }
 
@@ -211,9 +212,16 @@ def build_graph():
 
 agent_graph = build_graph()
 
-def ask(question: str):
+def ask(question: str, history: list[dict] | None = None):
+    effective_question = question
+    if history:
+        turns = "\n".join(
+            f"{m['role'].capitalize()}: {m['content'][:400]}"
+            for m in history[-6:]
+        )
+        effective_question = f"Previous conversation:\n{turns}\n\nCurrent question: {question}"
     initial: AgentState = {
-        "question": question,
+        "question": effective_question,
         "current_query": question,
         "kb_docs": [],
         "web_results": "",
