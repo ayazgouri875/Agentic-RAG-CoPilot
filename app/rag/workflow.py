@@ -56,7 +56,13 @@ def web_search_tool():
 def add_trace(state: AgentState, message: str):
     return [*state.get("trace", []), message]
 
+_GREETING_EXACT = {"hi", "hello", "hey", "thanks", "thank you", "ok", "okay", "bye", "good morning", "good afternoon", "good evening"}
+
 def route_question(state: AgentState):
+    normalized = state["current_query"].strip().lower().rstrip("!?.,")
+    if normalized in _GREETING_EXACT or normalized.startswith(("hello,", "hi,", "hey,", "hello ", "hi ")):
+        if len(normalized.split()) <= 5:
+            return {"source_used": "direct", "trace": add_trace(state, "Router → DIRECT (heuristic)")}
     router = llm().with_structured_output(RouteDecision, method="json_mode")
     decision = router.invoke(f"""
 You route messages for an enterprise knowledge & IT support assistant.
@@ -87,8 +93,12 @@ Otherwise return weak. JSON: {{"grade":"good"}} or {{"grade":"weak"}}.
 """)
     return {"kb_grade": grade.grade, "trace": add_trace(state, f"KB evidence grade → {grade.grade.upper()}")}
 
-def after_kb(state: AgentState) -> Literal["generate_from_kb", "search_web"]:
-    return "generate_from_kb" if state["kb_grade"] == "good" else "search_web"
+def after_kb(state: AgentState) -> Literal["generate_from_kb", "rewrite_query", "search_web"]:
+    if state["kb_grade"] == "good":
+        return "generate_from_kb"
+    if state["retry_count"] < settings.max_retries:
+        return "rewrite_query"
+    return "search_web"
 
 def search_web(state: AgentState):
     result = web_search_tool().invoke({"query": state["current_query"]})
@@ -119,12 +129,8 @@ Return valid JSON like {{"grade":"good"}}.
 """)
     return {"web_grade": grade.grade, "trace": add_trace(state, f"Web evidence grade → {grade.grade.upper()}")}
 
-def after_web(state: AgentState) -> Literal["generate_from_web", "rewrite_query", "insufficient"]:
-    if state["web_grade"] == "good":
-        return "generate_from_web"
-    if state["retry_count"] < settings.max_retries:
-        return "rewrite_query"
-    return "insufficient"
+def after_web(state: AgentState) -> Literal["generate_from_web", "insufficient"]:
+    return "generate_from_web" if state["web_grade"] == "good" else "insufficient"
 
 def rewrite_query(state: AgentState):
     rewritten = _extract_text(llm().invoke(f"""
@@ -197,11 +203,11 @@ def build_graph():
     })
     graph.add_edge("retrieve_kb", "grade_kb")
     graph.add_conditional_edges("grade_kb", after_kb, {
-        "generate_from_kb": "generate_from_kb", "search_web": "search_web"
+        "generate_from_kb": "generate_from_kb", "rewrite_query": "rewrite_query", "search_web": "search_web"
     })
     graph.add_edge("search_web", "grade_web")
     graph.add_conditional_edges("grade_web", after_web, {
-        "generate_from_web": "generate_from_web", "rewrite_query": "rewrite_query", "insufficient": "insufficient"
+        "generate_from_web": "generate_from_web", "insufficient": "insufficient"
     })
     graph.add_edge("rewrite_query", "retrieve_kb")
     graph.add_edge("generate_from_kb", END)
